@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Defend Your Weirdest Food Combo in One Line - Make Fun entry (walta-exchange).
+"""One-line defense of a weird food combo, for the Make Fun bounty.
 
-Writes one line to $MAKEFUN_OUTPUT_DIR/entry.txt (default /output).
-The entry text is frozen and checked byte-for-byte (SHA-256) before
-anything is written, so a typo can never silently change it.
+The program validates the frozen entry line and writes it to the file
+the grader reads: $MAKEFUN_OUTPUT_DIR/entry.txt, falling back to
+/output when that variable is unset. Nothing else is written anywhere.
 
-Pure Python standard library only.
+Only the Python standard library is used, so no third-party package
+is needed at grading time.
 """
 
 import hashlib
@@ -15,34 +16,29 @@ ENTRY_TEXT = 'Pickles in a milkshake are not a mistake: the brine cuts the sweet
 
 EXPECTED_SHA256 = "fae49f75c159fc8925fbd27af2b9fba8a6dbecf8210fbda411c8cbf0dfe1f17c"
 
-MAX_CHARS = 200
+ENTRY_LIMIT = 200
 
 
-def build_entry():
-    """Return the exact entry text after validation."""
-    text = ENTRY_TEXT
-    if "\n" in text or "\r" in text:
-        raise ValueError("entry must be a single line")
-
-    if len(text) > MAX_CHARS:
-        raise ValueError(
-            "entry is %d chars, over the %d-char limit" % (len(text), MAX_CHARS)
-        )
-    digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
-    if digest != EXPECTED_SHA256:
-        raise ValueError("entry text drifted from frozen SHA-256: %s" % digest)
-    return text
+def check_entry(text):
+    """Refuse anything that is not exactly the one frozen line."""
+    if len(text.splitlines()) != 1:
+        raise ValueError("entry must be exactly one line")
+    if len(text) > ENTRY_LIMIT:
+        raise ValueError("entry too long: %d chars" % len(text))
+    actual = hashlib.sha256(text.encode("utf-8")).hexdigest()
+    if actual != EXPECTED_SHA256:
+        raise ValueError("entry changed: %s" % actual)
 
 
 def main():
-    text = build_entry()
-    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output"
+    check_entry(ENTRY_TEXT)
+    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
     os.makedirs(out_dir, exist_ok=True)
-    path = os.path.join(out_dir, "entry.txt")
-    with open(path, "w", encoding="utf-8", newline="") as f:
-        f.write(text)
-    os.chmod(path, 0o644)
-    print("wrote %s (%d chars)" % (path, len(text)))
+    entry_path = os.path.join(out_dir, "entry.txt")
+    with open(entry_path, "w", encoding="utf-8", newline="") as handle:
+        handle.write(ENTRY_TEXT)
+    os.chmod(entry_path, 0o644)
+    print("wrote %s (%d chars)" % (entry_path, len(ENTRY_TEXT)))
     return 0
 
 
